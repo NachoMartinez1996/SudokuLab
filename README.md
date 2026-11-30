@@ -53,6 +53,14 @@ Después visitá `http://localhost:8080` en el navegador.
 
 ## Notas sobre el generador
 
-El generador parte de una solución válida y aplica permutaciones que conservan las reglas del Sudoku. Luego retira pistas una por una y utiliza un solucionador con búsqueda MRV para contar soluciones hasta un máximo de dos. Un tablero solo se acepta cuando el conteo devuelve exactamente una solución. La cantidad final de pistas puede variar ligeramente respecto del objetivo de dificultad cuando no se puede retirar otra pista sin perder unicidad. Los niveles son una aproximación basada en cantidad de pistas; no equivalen a una clasificación certificada por técnicas de resolución humanas.
+El generador crea una solución válida mediante búsqueda aleatorizada, sin limitarse a las permutaciones de un único patrón. Luego retira pistas una por una y utiliza un solucionador con búsqueda MRV para contar soluciones hasta un máximo de dos. Un tablero solo se acepta cuando el conteo devuelve exactamente una solución. La cantidad final de pistas puede variar ligeramente respecto del objetivo de dificultad cuando no se puede retirar otra pista sin perder unicidad. Los niveles son una aproximación basada en cantidad de pistas; no equivalen a una clasificación certificada por técnicas de resolución humanas.
 
 Las partidas y estadísticas se guardan en el almacenamiento local del navegador. No se envían datos a ningún servidor.
+
+## Cambios 1.1.0
+
+- Los errores se cuentan en cada ingreso incorrecto distinto; comprobar, deshacer y rehacer no modifican el contador histórico. Las notas no son intentos.
+- Revelar la solución finaliza sin victoria; completar con pistas se distingue de completar sin ellas. El progreso cuenta únicamente casillas correctas.
+- El guardado conserva historial (hasta 120 movimientos), selección, pausa y modos. Una partida finalizada de v1 no permite recuperar si fue revelada o jugada; se identifica como finalizada (v1). Los errores no registrados por v1 no se pueden recuperar.
+- Caché aislada por ruta del repositorio y actualización del service worker.
+- Los candidatos son posibilidades locales de fila, columna y bloque, no una certificación de que el valor pertenece a la solución.

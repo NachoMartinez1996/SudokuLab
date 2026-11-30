@@ -45,6 +45,7 @@ function shuffled(values) {
 }
 
 function buildMasks(board) {
+  if (!Array.isArray(board) || board.length !== 81 || !board.every(n => Number.isInteger(n) && n >= 0 && n <= 9)) return null;
   const rows = Array(9).fill(0);
   const cols = Array(9).fill(0);
   const boxes = Array(9).fill(0);
@@ -122,13 +123,15 @@ function popcount(value) {
 }
 
 export function countSolutions(input, limit = 2) {
+  if (!Array.isArray(input)) return 0;
   const board = input.slice();
   const masks = buildMasks(board);
   if (!masks) return 0;
   return search(board, masks, Math.max(1, limit), false);
 }
 
-export function solveSudoku(input) {
+export function solveSudoku(input, randomize = false) {
+  if (!Array.isArray(input)) return null;
   const board = input.slice();
   const masks = buildMasks(board);
   if (!masks) return null;
@@ -157,7 +160,7 @@ export function solveSudoku(input) {
     const row = Math.floor(bestIndex / 9);
     const col = bestIndex % 9;
     const box = boxIndex(row, col);
-    for (const value of maskToDigits(bestMask)) {
+    for (const value of (randomize ? shuffled(maskToDigits(bestMask)) : maskToDigits(bestMask))) {
       const bit = 1 << value;
       board[bestIndex] = value;
       masks.rows[row] |= bit;
@@ -175,30 +178,6 @@ export function solveSudoku(input) {
   return visit() ? board : null;
 }
 
-function permuteSolution() {
-  const base = Array.from({ length: 81 }, (_, index) => {
-    const row = Math.floor(index / 9);
-    const col = index % 9;
-    return ((row * 3 + Math.floor(row / 3) + col) % 9) + 1;
-  });
-  const digits = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  const bands = shuffled([0, 1, 2]);
-  const stacks = shuffled([0, 1, 2]);
-  const rowOrder = bands.flatMap((band) => shuffled([0, 1, 2]).map((within) => band * 3 + within));
-  const colOrder = stacks.flatMap((stack) => shuffled([0, 1, 2]).map((within) => stack * 3 + within));
-  const transpose = Math.random() < 0.5;
-
-  const output = Array(81).fill(0);
-  for (let row = 0; row < 9; row += 1) {
-    for (let col = 0; col < 9; col += 1) {
-      const sourceRow = transpose ? colOrder[col] : rowOrder[row];
-      const sourceCol = transpose ? rowOrder[row] : colOrder[col];
-      output[row * 9 + col] = digits[base[sourceRow * 9 + sourceCol] - 1];
-    }
-  }
-  return output;
-}
-
 export const DIFFICULTIES = {
   facil: { label: 'Fácil', targetClues: 40 },
   medio: { label: 'Intermedio', targetClues: 34 },
@@ -207,8 +186,9 @@ export const DIFFICULTIES = {
 };
 
 export function generatePuzzle(difficulty = 'medio') {
-  const config = DIFFICULTIES[difficulty] || DIFFICULTIES.medio;
-  const solution = permuteSolution();
+  if (!Object.hasOwn(DIFFICULTIES, difficulty)) difficulty = 'medio';
+  const config = DIFFICULTIES[difficulty];
+  const solution = solveSudoku(Array(81).fill(0), true);
   const puzzle = solution.slice();
   const positions = shuffled(Array.from({ length: 81 }, (_, index) => index));
   let clues = 81;

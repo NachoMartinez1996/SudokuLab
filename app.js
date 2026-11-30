@@ -1,13 +1,19 @@
 import {
   DIFFICULTIES,
   countSolutions,
+  solveSudoku,
   findConflicts,
   generatePuzzle,
   getCandidateMask,
   maskToDigits,
 } from './engine.js';
 
-const STORAGE_KEY = 'sudoku-lab-game-v1';
+const STORAGE_KEY = `sudoku-lab-game-v2:${new URL('./', location.href).pathname}`;
+const LEGACY_KEY = 'sudoku-lab-game-v1';
+const MAX_HISTORY = 120;
+const whole = (n) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+const validDigits = (a) => Array.isArray(a) && a.length === 81 && a.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
+const wrongIndices = (board, solution) => new Set(board.flatMap((n,i) => n && n !== solution[i] ? [i] : []));
 const $ = (selector) => document.querySelector(selector);
 const boardElement = $('#sudokuBoard');
 const toastElement = $('#toast');
@@ -46,23 +52,20 @@ function snapshot() {
   return {
     board: game.board.slice(),
     notes: game.notes.slice(),
-    mistakes: game.mistakes,
-    hints: game.hints,
-    wrongCells: [...game.wrongCells],
+    selected: game.selected,
   };
 }
 
 function applySnapshot(value) {
   game.board = value.board.slice();
   game.notes = value.notes.slice();
-  game.mistakes = value.mistakes;
-  game.hints = value.hints;
-  game.wrongCells = new Set(value.wrongCells || []);
+  game.selected = value.selected;
+  game.wrongCells = wrongIndices(game.board, game.solution);
 }
 
 function pushHistory() {
   undoStack.push(snapshot());
-  if (undoStack.length > 120) undoStack.shift();
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
   redoStack = [];
   updateHistoryButtons();
 }
@@ -71,7 +74,7 @@ function saveGame() {
   if (!game) return;
   try {
     const payload = {
-      version: 1,
+      version: 2,
       difficulty: game.difficulty,
       puzzle: game.puzzle,
       solution: game.solution,
@@ -82,6 +85,12 @@ function saveGame() {
       hints: game.hints,
       wrongCells: [...game.wrongCells],
       isComplete: game.isComplete,
+      revealed: game.revealed,
+      revealedCorrect: game.revealedCorrect,
+      legacyComplete: game.legacyComplete,
+      selected: game.selected,
+      paused: game.paused,
+      noteMode, showCandidates, undoStack, redoStack,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     lastSavedAt = Date.now();
@@ -96,32 +105,33 @@ function saveGame() {
 
 function loadSavedGame() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    const validArray = (array) => Array.isArray(array) && array.length === 81;
-    if (data.version !== 1 || !validArray(data.puzzle) || !validArray(data.solution)
-      || !validArray(data.board) || !validArray(data.notes)
-      || !data.puzzle.every((n) => Number.isInteger(n) && n >= 0 && n <= 9)
-      || !data.solution.every((n) => Number.isInteger(n) && n >= 1 && n <= 9)
-      || !data.board.every((n) => Number.isInteger(n) && n >= 0 && n <= 9)) {
-      return null;
-    }
+    if (![1,2].includes(data.version) || !validDigits(data.puzzle) || !validDigits(data.board)
+      || !Array.isArray(data.notes) || data.notes.length !== 81) return null;
     if (countSolutions(data.puzzle, 2) !== 1) return null;
-    const givensMatch = data.puzzle.every((value, index) => value === 0 || value === data.solution[index]);
-    if (!givensMatch) return null;
+    const solution = solveSudoku(data.puzzle);
+    if (!solution || !data.puzzle.every((n,i) => !n || data.board[i] === n)) return null;
+    const cleanNotes = (notes, board) => notes.map((n,i) => board[i] ? 0 : whole(n) & 0x3fe);
+    const validSelected = (n) => Number.isInteger(n) && n >= 0 && n < 81;
+    const history = (list) => Array.isArray(list) ? list.slice(-MAX_HISTORY).filter(v => v && validDigits(v.board)
+      && data.puzzle.every((n,i) => !n || v.board[i] === n) && Array.isArray(v.notes) && v.notes.length === 81
+      && validSelected(v.selected)).map(v => ({board:v.board, notes:cleanNotes(v.notes,v.board), selected:v.selected})) : [];
+    const isComplete = data.board.every((n,i) => n === solution[i]);
+    // v1 no registraba si una partida terminada fue revelada o jugada.
     return {
-      difficulty: DIFFICULTIES[data.difficulty] ? data.difficulty : 'medio',
-      puzzle: data.puzzle.slice(),
-      solution: data.solution.slice(),
-      board: data.board.slice(),
-      notes: data.notes.map((n) => Number.isInteger(n) && n >= 0 ? n & 0x3fe : 0),
-      elapsed: Math.max(0, Number(data.elapsed) || 0),
-      mistakes: Math.max(0, Number(data.mistakes) || 0),
-      hints: Math.max(0, Number(data.hints) || 0),
-      wrongCells: new Set(Array.isArray(data.wrongCells) ? data.wrongCells.filter((n) => Number.isInteger(n) && n >= 0 && n < 81) : []),
-      isComplete: Boolean(data.isComplete),
-      paused: false,
+      difficulty: Object.hasOwn(DIFFICULTIES,data.difficulty) ? data.difficulty : 'medio',
+      puzzle: data.puzzle, solution, board: data.board,
+      notes: cleanNotes(data.notes, data.board), elapsed: whole(data.elapsed),
+      mistakes: whole(data.mistakes), hints: whole(data.hints),
+      isComplete, revealed: isComplete && data.revealed === true,
+      legacyComplete: isComplete && (data.version === 1 || data.legacyComplete === true),
+      revealedCorrect: Math.min(81-data.puzzle.filter(Boolean).length,whole(data.revealedCorrect)),
+      paused: !isComplete && data.paused === true,
+      selected: validSelected(data.selected) ? data.selected : undefined,
+      noteMode: data.noteMode === true, showCandidates: data.showCandidates === true,
+      undoStack: history(data.undoStack), redoStack: history(data.redoStack),
     };
   } catch (error) {
     console.warn('No se pudo recuperar la partida guardada.', error);
@@ -139,27 +149,30 @@ function createGame(data) {
     elapsed: data.elapsed || 0,
     mistakes: data.mistakes || 0,
     hints: data.hints || 0,
-    wrongCells: data.wrongCells instanceof Set ? new Set(data.wrongCells) : new Set(),
-    selected: Math.max(0, data.board.findIndex((value, index) => value === 0 && data.puzzle[index] === 0)),
-    paused: false,
+    wrongCells: wrongIndices(data.board, data.solution),
+    selected: data.selected ?? Math.max(0, data.board.findIndex((value, index) => value === 0 && data.puzzle[index] === 0)),
+    paused: Boolean(data.paused),
     isComplete: Boolean(data.isComplete),
+    revealed: Boolean(data.revealed),
+    revealedCorrect: whole(data.revealedCorrect),
+    legacyComplete: Boolean(data.legacyComplete),
     clues: data.clues || data.puzzle.filter(Boolean).length,
   };
-  noteMode = false;
-  showCandidates = false;
-  undoStack = [];
-  redoStack = [];
+  noteMode = Boolean(data.noteMode);
+  showCandidates = Boolean(data.showCandidates);
+  undoStack = data.undoStack || [];
+  redoStack = data.redoStack || [];
   $('#difficultySelect').value = game.difficulty;
-  $('#noteButton').classList.remove('is-active');
-  $('#noteButton').setAttribute('aria-pressed', 'false');
-  $('#candidatesButton').classList.remove('is-active');
-  $('#candidatesButton').setAttribute('aria-pressed', 'false');
+  $('#noteButton').classList.toggle('is-active',noteMode);
+  $('#noteButton').setAttribute('aria-pressed', String(noteMode));
+  $('#candidatesButton').classList.toggle('is-active',showCandidates);
+  $('#candidatesButton').setAttribute('aria-pressed', String(showCandidates));
   $('#pauseButton').textContent = 'Pausar';
   $('#pauseButton').setAttribute('aria-pressed', 'false');
   modalElement.hidden = true;
   renderAll();
   saveGame();
-  if (game.isComplete) showCompletion();
+  // Al recuperar una partida terminada, mostramos el estado sin reabrir el diálogo.
 }
 
 function startNewGame() {
@@ -202,6 +215,8 @@ function startNewGame() {
 
 function renderBoard() {
   if (!game) return;
+  const hadFocus = boardElement.contains(document.activeElement);
+  boardElement.classList.toggle('board-paused',game.paused);
   const selectedValue = game.board[game.selected];
   const conflicts = findConflicts(game.board);
   const fragment = document.createDocumentFragment();
@@ -235,9 +250,10 @@ function renderBoard() {
     cell.tabIndex = isSelected ? 0 : -1;
     const cellDescription = value ? `Fila ${row + 1}, columna ${col + 1}, ${value}${isGiven ? ', número inicial' : ''}`
       : `Fila ${row + 1}, columna ${col + 1}, vacía`;
-    cell.setAttribute('aria-label', cellDescription);
+    cell.setAttribute('aria-label', game.paused ? 'Partida en pausa' : cellDescription + (game.wrongCells.has(index) ? ', incorrecto' : ''));
+    cell.disabled = game.paused;
 
-    if (value) {
+    if (game.paused) { /* Oculta números y anotaciones durante la pausa. */ } else if (value) {
       const number = document.createElement('span');
       number.className = 'cell-value';
       number.textContent = String(value);
@@ -258,12 +274,14 @@ function renderBoard() {
     fragment.append(cell);
   }
   boardElement.replaceChildren(fragment);
+  if (hadFocus && !game.paused) boardElement.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
   $('#selectedCellLabel').textContent = `F${Math.floor(game.selected / 9) + 1} · C${(game.selected % 9) + 1}`;
 }
 
 function renderStats() {
   if (!game) return;
-  const filled = game.board.filter((value, index) => value !== 0 && game.puzzle[index] === 0).length;
+  const filled = game.revealed ? game.revealedCorrect : game.board.filter((value, index) => value === game.solution[index] && game.puzzle[index] === 0).length;
+  $('#progressLabel').textContent = game.revealed ? 'Progreso antes de revelar' : 'Progreso';
   const available = 81 - game.clues;
   const progress = available ? Math.round((filled / available) * 100) : 100;
   $('#timerValue').textContent = formatTime(game.elapsed);
@@ -274,7 +292,7 @@ function renderStats() {
   $('#progressBar').style.width = `${progress}%`;
   $('#clueCount').textContent = `${game.clues} pistas`;
   $('#difficultyLabel').textContent = DIFFICULTIES[game.difficulty].label;
-  $('#gameLabel').textContent = game.paused ? 'PARTIDA EN PAUSA' : (game.isComplete ? 'PARTIDA COMPLETADA' : 'PARTIDA EN CURSO');
+  $('#gameLabel').textContent = game.paused ? 'PARTIDA EN PAUSA' : (game.revealed ? 'SOLUCIÓN REVELADA' : game.legacyComplete ? 'PARTIDA FINALIZADA (V1)' : game.isComplete ? (game.hints ? 'RESUELTO CON PISTAS' : 'PARTIDA COMPLETADA') : 'PARTIDA EN CURSO');
   $('#pauseButton').disabled = game.isComplete;
   $('#pauseButton').innerHTML = game.paused
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Reanudar'
@@ -284,10 +302,10 @@ function renderStats() {
   const selectedIsGiven = game.puzzle[game.selected] !== 0;
   $('#numberPad').querySelectorAll('button').forEach((button) => {
     button.disabled = game.paused || game.isComplete || selectedIsGiven;
-    button.classList.toggle('is-used', game.board.filter((value) => value === Number(button.dataset.number)).length >= 9);
+    button.classList.toggle('is-used', game.board.filter((value,i) => value === Number(button.dataset.number) && value === game.solution[i]).length >= 9);
   });
   $('#eraseButton').disabled = game.paused || game.isComplete || (selectedIsGiven || (!game.board[game.selected] && !game.notes[game.selected]));
-  $('#noteButton').disabled = game.paused || game.isComplete || selectedIsGiven;
+  $('#noteButton').disabled = game.paused || game.isComplete;
   $('#hintButton').disabled = game.paused || game.isComplete;
   $('#checkButton').disabled = game.paused || game.isComplete;
   $('#candidatesButton').disabled = game.paused || game.isComplete;
@@ -313,6 +331,7 @@ function checkCompletion() {
   const complete = game.board.every((value, index) => value === game.solution[index]);
   if (complete) {
     game.isComplete = true;
+    game.revealed = false;
     game.paused = false;
     saveGame();
     renderStats();
@@ -322,19 +341,23 @@ function checkCompletion() {
 
 function showCompletion() {
   if (!game) return;
-  $('#completionSummary').textContent = `Completaste el sudoku en ${formatTime(game.elapsed)}, con ${game.hints} pistas utilizadas.`;
+  $('#completionTitle').textContent = game.revealed ? 'Solución revelada' : game.hints ? '¡Sudoku resuelto con pistas!' : '¡Sudoku resuelto!';
+  $('#completionEyebrow').textContent = game.revealed ? 'FIN DE LA PARTIDA' : 'DESAFÍO SUPERADO';
+  $('#completionSummary').textContent = game.revealed ? 'El tablero se completó automáticamente. No cuenta como una resolución jugada.' : `Completaste el sudoku en ${formatTime(game.elapsed)}, con ${game.hints} pistas y ${game.mistakes} errores.`;
   modalElement.hidden = false;
   $('#completionNewGame').focus();
 }
 
 function selectCell(index) {
-  if (!game || index < 0 || index >= 81) return;
+  if (!game || game.paused || index < 0 || index >= 81) return;
   game.selected = index;
   renderAll();
+  saveGame();
 }
 
 function enterNumber(value) {
   if (!game || game.paused || game.isComplete) return;
+  if (!Number.isInteger(value) || value < 1 || value > 9) return;
   const index = game.selected;
   if (game.puzzle[index] !== 0) return;
 
@@ -343,13 +366,23 @@ function enterNumber(value) {
     const bit = 1 << value;
     pushHistory();
     game.notes[index] ^= bit;
+    if (showCandidates) {
+      showCandidates = false;
+      $('#candidatesButton').classList.remove('is-active');
+      $('#candidatesButton').setAttribute('aria-pressed', 'false');
+    }
     game.wrongCells.delete(index);
   } else {
     if (game.board[index] === value) return;
     pushHistory();
     game.board[index] = value;
     game.notes[index] = 0;
-    game.wrongCells.delete(index);
+    if (value !== game.solution[index]) {
+      game.mistakes += 1;
+      game.wrongCells.add(index);
+    } else {
+      game.wrongCells.delete(index);
+    }
     checkCompletion();
   }
   renderAll();
@@ -385,18 +418,19 @@ function redo() {
 }
 
 function toggleNotes() {
-  if (!game || game.paused || game.isComplete || game.puzzle[game.selected] !== 0) return;
+  if (!game || game.paused || game.isComplete) return;
   noteMode = !noteMode;
   $('#noteButton').classList.toggle('is-active', noteMode);
   $('#noteButton').setAttribute('aria-pressed', String(noteMode));
+  saveGame();
   showToast(noteMode ? 'Modo anotaciones activado.' : 'Modo anotaciones desactivado.');
 }
 
 function revealHint() {
   if (!game || game.paused || game.isComplete) return;
   let index = game.selected;
-  if (game.puzzle[index] !== 0 || game.board[index] !== 0) {
-    const empty = game.board.map((value, i) => value === 0 ? i : -1).filter((i) => i >= 0);
+  if (game.puzzle[index] !== 0 || game.board[index] === game.solution[index]) {
+    const empty = game.board.map((value, i) => value !== game.solution[i] ? i : -1).filter((i) => i >= 0);
     if (!empty.length) return;
     index = empty.sort((a, b) => {
       const countA = maskToDigits(getCandidateMask(game.board, a)).length;
@@ -422,9 +456,7 @@ function checkBoard() {
   game.board.forEach((value, index) => {
     if (value && value !== game.solution[index]) wrong.push(index);
   });
-  const newlyFound = wrong.filter((index) => !game.wrongCells.has(index));
-  newlyFound.forEach((index) => game.wrongCells.add(index));
-  if (newlyFound.length) game.mistakes += newlyFound.length;
+  game.wrongCells = new Set(wrong);
   renderAll();
   saveGame();
   if (wrong.length) {
@@ -442,18 +474,22 @@ function toggleCandidates() {
   $('#candidatesButton').classList.toggle('is-active', showCandidates);
   $('#candidatesButton').setAttribute('aria-pressed', String(showCandidates));
   renderBoard();
+  saveGame();
   showToast(showCandidates ? 'Candidatos posibles visibles.' : 'Candidatos posibles ocultos.');
 }
 
 function solveGame() {
   if (!game || game.paused || game.isComplete) return;
-  if (!window.confirm('¿Querés completar el tablero y ver la solución?')) return;
-  pushHistory();
+  if (!window.confirm('¿Querés revelar la solución? Esto finalizará la partida sin contarla como resuelta por vos.')) return;
+  undoStack = [];
+  redoStack = [];
+  game.revealedCorrect = game.board.filter((n,i) => !game.puzzle[i] && n === game.solution[i]).length;
   game.board = game.solution.slice();
   game.notes = Array(81).fill(0);
   game.wrongCells.clear();
   game.selected = game.board.findIndex((_, index) => game.puzzle[index] === 0);
   game.isComplete = true;
+  game.revealed = true;
   renderAll();
   saveGame();
   showCompletion();
@@ -521,7 +557,7 @@ window.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (!modalElement.hidden) return;
+  if (!modalElement.hidden || game.paused || game.isComplete || event.repeat) return;
   if (/^[1-9]$/.test(event.key)) {
     event.preventDefault();
     enterNumber(Number(event.key));
@@ -584,6 +620,11 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', saveGame);
 
 if ('serviceWorker' in navigator) {
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) { saveGame(); location.reload(); }
+    hadController = true;
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((error) => {
       console.warn('No se pudo registrar el service worker.', error);

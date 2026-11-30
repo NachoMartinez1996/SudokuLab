@@ -112,19 +112,19 @@
             <div class="stats-grid">
               <div class="stat-item"><span class="stat-label">Tiempo</span><strong id="timerValue">00:00</strong></div>
               <div class="stat-item"><span class="stat-label">Casillas resueltas</span><strong id="filledValue">0 <small>/ 81</small></strong></div>
-              <div class="stat-item"><span class="stat-label">Errores detectados</span><strong id="mistakesValue">0</strong></div>
+              <div class="stat-item"><span class="stat-label">Errores cometidos</span><strong id="mistakesValue">0</strong></div>
               <div class="stat-item"><span class="stat-label">Pistas usadas</span><strong id="hintsValue">0</strong></div>
             </div>
-            <div class="progress-area"><div class="progress-caption"><span>Progreso</span><strong id="progressPercent">0%</strong></div><div class="progress-track"><span id="progressBar"></span></div></div>
+            <div class="progress-area"><div class="progress-caption"><span id="progressLabel">Progreso</span><strong id="progressPercent">0%</strong></div><div class="progress-track"><span id="progressBar"></span></div></div>
           </section>
 
           <section class="tools-card">
             <div class="section-heading"><div><p class="eyebrow">ASISTENCIA</p><h2>Herramientas</h2></div><span class="section-icon">✳</span></div>
             <div class="action-list">
               <button class="action-row" id="hintButton" type="button"><span class="action-icon hint-icon">✦</span><span class="action-copy"><strong>Dar una pista</strong><small>Revela una casilla correcta</small></span><span class="action-arrow">→</span></button>
-              <button class="action-row" id="checkButton" type="button"><span class="action-icon check-icon">✓</span><span class="action-copy"><strong>Comprobar tablero</strong><small>Revisa los números ingresados</small></span><span class="action-arrow">→</span></button>
+              <button class="action-row" id="checkButton" type="button"><span class="action-icon check-icon">✓</span><span class="action-copy"><strong>Comprobar tablero</strong><small>Revisa sin sumar errores</small></span><span class="action-arrow">→</span></button>
               <button class="action-row" id="candidatesButton" type="button" aria-pressed="false"><span class="action-icon candidates-icon">⁙</span><span class="action-copy"><strong>Candidatos posibles</strong><small>Calcula opciones en casillas vacías</small></span><span class="action-arrow">→</span></button>
-              <button class="action-row" id="solveButton" type="button"><span class="action-icon solve-icon">⌘</span><span class="action-copy"><strong>Ver solución</strong><small>Completa el sudoku automáticamente</small></span><span class="action-arrow">→</span></button>
+              <button class="action-row" id="solveButton" type="button"><span class="action-icon solve-icon">⌘</span><span class="action-copy"><strong>Ver solución</strong><small>Finaliza sin registrar una victoria</small></span><span class="action-arrow">→</span></button>
             </div>
             <div class="history-controls">
               <button class="secondary-button" id="undoButton" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-1"/></svg> Deshacer</button>
@@ -147,7 +147,7 @@
   <div class="completion-modal" id="completionModal" hidden>
     <div class="completion-card" role="dialog" aria-modal="true" aria-labelledby="completionTitle">
       <div class="completion-symbol">✦</div>
-      <p class="eyebrow">DESAFÍO SUPERADO</p>
+      <p class="eyebrow" id="completionEyebrow">DESAFÍO SUPERADO</p>
       <h2 id="completionTitle">¡Sudoku resuelto!</h2>
       <p id="completionSummary">La lógica encontró su camino.</p>
       <button class="primary-button" id="completionNewGame" type="button">Jugar otra partida <span>→</span></button>
