@@ -1,6 +1,6 @@
 const PREFIX = `sudoku-lab:${self.registration.scope}:`;
-const CACHE_NAME = `${PREFIX}1.1.0`;
-const APP_SHELL = [ './', './index.html', './styles.css', './app.js', './engine.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
+const CACHE_NAME = `${PREFIX}1.2.0`;
+const APP_SHELL = [ './', './index.html', './styles.css', './app.js', './engine.js', './hints.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(path => new Request(new URL(path,self.registration.scope), {cache:'reload'})))).then(() => self.skipWaiting()));
 });

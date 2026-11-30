@@ -7,6 +7,7 @@ import {
   getCandidateMask,
   maskToDigits,
 } from './engine.js';
+import { explainHint } from './hints.js';
 
 const STORAGE_KEY = `sudoku-lab-game-v2:${new URL('./', location.href).pathname}`;
 const LEGACY_KEY = 'sudoku-lab-game-v1';
@@ -21,6 +22,7 @@ const modalElement = $('#completionModal');
 const loadingOverlay = $('#loadingOverlay');
 
 let game = null;
+let hintSession = null;
 let noteMode = false;
 let showCandidates = false;
 let undoStack = [];
@@ -140,6 +142,7 @@ function loadSavedGame() {
 }
 
 function createGame(data) {
+  hintSession = null;
   game = {
     difficulty: data.difficulty,
     puzzle: data.puzzle.slice(),
@@ -219,6 +222,7 @@ function renderBoard() {
   boardElement.classList.toggle('board-paused',game.paused);
   const selectedValue = game.board[game.selected];
   const conflicts = findConflicts(game.board);
+  const hint = hintSession?.steps[hintSession.position];
   const fragment = document.createDocumentFragment();
 
   for (let index = 0; index < 81; index += 1) {
@@ -241,6 +245,8 @@ function renderBoard() {
     if (sameValue) cell.classList.add('same-value');
     if (conflicts.has(index)) cell.classList.add('has-conflict');
     if (game.wrongCells.has(index)) cell.classList.add('is-wrong');
+    if (hint?.sources?.includes(index)) cell.classList.add('hint-source');
+    if (hint?.index === index || hint?.removals?.some(r=>r.index===index) || hint?.errors?.includes(index)) cell.classList.add('hint-target');
     if (game.paused) cell.classList.add('is-paused');
     if (col === 2 || col === 5) cell.classList.add('box-right');
     if (row === 2 || row === 5) cell.classList.add('box-bottom');
@@ -259,13 +265,14 @@ function renderBoard() {
       number.textContent = String(value);
       cell.append(number);
     } else {
-      const noteMask = showCandidates ? getCandidateMask(game.board, index) : game.notes[index];
+      const noteMask = hint?.masks ? hint.masks[index] : showCandidates ? getCandidateMask(game.board, index) : game.notes[index];
       if (noteMask) {
         const notes = document.createElement('span');
         notes.className = 'cell-notes';
         for (let digit = 1; digit <= 9; digit += 1) {
           const note = document.createElement('span');
           note.textContent = noteMask & (1 << digit) ? String(digit) : '';
+          if (hint?.removals?.some(r=>r.index===index && (r.mask & (1<<digit)))) note.classList.add('hint-removed');
           notes.append(note);
         }
         cell.append(notes);
@@ -315,6 +322,8 @@ function renderStats() {
 }
 
 function renderAll() {
+  if (hintSession && (game.paused || game.isComplete || game.board.some((n,i)=>n!==hintSession.board[i]))) hintSession = null;
+  renderHintPanel();
   renderBoard();
   renderStats();
   updateHistoryButtons();
@@ -426,28 +435,58 @@ function toggleNotes() {
   showToast(noteMode ? 'Modo anotaciones activado.' : 'Modo anotaciones desactivado.');
 }
 
+function renderHintPanel() {
+  const panel = $('#hintPanel');
+  panel.hidden = !hintSession;
+  if (!hintSession) return;
+  const {steps, position} = hintSession;
+  const step = steps[position];
+  $('#hintStepLabel').textContent = `PISTA RAZONADA · ${position+1}/${steps.length}`;
+  $('#hintTitle').textContent = step.title;
+  $('#hintExplanation').textContent = step.explanation;
+  const coord = i=>`F${Math.floor(i/9)+1}C${i%9+1}`;
+  $('#hintDetail').textContent = step.kind === 'eliminate'
+    ? 'Descartá: '+step.removals.map(r=>`${coord(r.index)}: ${maskToDigits(r.mask).join(', ')}`).join(' · ')
+    : step.kind === 'place' ? 'La casilla amarilla es la deducción. Podés ingresar el número por tu cuenta.'
+    : '';
+  $('#hintPrevious').hidden = position === 0;
+  $('#hintNext').hidden = position === steps.length-1;
+  $('#hintApply').hidden = step.kind !== 'place';
+  if(step.kind==='place') $('#hintApply').textContent=`Colocar ${step.value} en ${coord(step.index)}`;
+}
 function revealHint() {
   if (!game || game.paused || game.isComplete) return;
-  let index = game.selected;
-  if (game.puzzle[index] !== 0 || game.board[index] === game.solution[index]) {
-    const empty = game.board.map((value, i) => value !== game.solution[i] ? i : -1).filter((i) => i >= 0);
-    if (!empty.length) return;
-    index = empty.sort((a, b) => {
-      const countA = maskToDigits(getCandidateMask(game.board, a)).length;
-      const countB = maskToDigits(getCandidateMask(game.board, b)).length;
-      return countA - countB;
-    })[0];
+  if (hintSession) { $('#hintPanel').scrollIntoView?.({block:'nearest'}); return; }
+  let steps;
+  const errors = [...wrongIndices(game.board,game.solution)];
+  if (errors.length) {
+    steps = [{kind:'warning',title:'Revisá los números ingresados',explanation:'Hay números incorrectos en las casillas marcadas en amarillo. Corregilos o borralos antes de deducir candidatos: una premisa incorrecta puede invalidar todo el razonamiento.',errors}];
+  } else {
+    steps = explainHint(game.board,game.selected);
+    if (!steps.length || steps.at(-1).kind !== 'place') steps.push({kind:'unavailable',title:'Sin deducción adicional disponible',explanation:'El motor no encontró otra deducción con las técnicas implementadas. Esto no significa que el sudoku necesite adivinanzas. Podés seguir buscando por tu cuenta; no vamos a inventar una explicación ni revelar un número.'});
   }
-  pushHistory();
-  game.selected = index;
-  game.board[index] = game.solution[index];
-  game.notes[index] = 0;
-  game.wrongCells.delete(index);
+  hintSession = {board:game.board.slice(),steps,position:0};
   game.hints += 1;
+  if(steps[0].kind==='place') game.selected=steps[0].index;
   renderAll();
   saveGame();
-  checkCompletion();
-  showToast('Una casilla correcta, un paso más cerca.', 'success');
+  $('#hintPanel').scrollIntoView?.({block:'nearest'});
+}
+function moveHint(delta) {
+  if(!hintSession||game.paused||game.isComplete)return;
+  hintSession.position=Math.max(0,Math.min(hintSession.steps.length-1,hintSession.position+delta));
+  const step=hintSession.steps[hintSession.position];
+  if(step.kind==='place') game.selected=step.index;
+  renderAll();saveGame();
+}
+function applyHint() {
+  if(!hintSession||game.paused||game.isComplete)return;
+  const step=hintSession.steps[hintSession.position];
+  if(step.kind!=='place'||game.board[step.index]||game.puzzle[step.index]||step.value!==game.solution[step.index])return;
+  pushHistory();
+  game.selected=step.index;game.board[step.index]=step.value;game.notes[step.index]=0;
+  game.wrongCells.delete(step.index);hintSession=null;
+  checkCompletion();renderAll();saveGame();
 }
 
 function checkBoard() {
@@ -522,6 +561,10 @@ $('#difficultySelect').addEventListener('change', () => {
 $('#noteButton').addEventListener('click', toggleNotes);
 $('#eraseButton').addEventListener('click', eraseSelected);
 $('#hintButton').addEventListener('click', revealHint);
+$('#hintClose').addEventListener('click', ()=>{hintSession=null;renderAll();});
+$('#hintPrevious').addEventListener('click',()=>moveHint(-1));
+$('#hintNext').addEventListener('click',()=>moveHint(1));
+$('#hintApply').addEventListener('click',applyHint);
 $('#checkButton').addEventListener('click', checkBoard);
 $('#candidatesButton').addEventListener('click', toggleCandidates);
 $('#solveButton').addEventListener('click', solveGame);

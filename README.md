@@ -64,3 +64,13 @@ Las partidas y estadísticas se guardan en el almacenamiento local del navegador
 - El guardado conserva historial (hasta 120 movimientos), selección, pausa y modos. Una partida finalizada de v1 no permite recuperar si fue revelada o jugada; se identifica como finalizada (v1). Los errores no registrados por v1 no se pueden recuperar.
 - Caché aislada por ruta del repositorio y actualización del service worker.
 - Los candidatos son posibilidades locales de fila, columna y bloque, no una certificación de que el valor pertenece a la solución.
+
+## Cambios 1.2.0 — Pistas razonadas
+
+- Dar una pista no coloca números automáticamente. Presenta la técnica, la explicación y las coordenadas (F = fila, C = columna). Azul: casillas que apoyan la deducción. Amarillo: casillas afectadas. Candidatos tachados: descartes.
+- Si hacen falta eliminaciones previas, se pueden recorrer las deducciones con Anterior/Siguiente. Las anotaciones visibles durante la pista son candidatos calculados, no se sobrescriben las anotaciones del usuario.
+- La colocación es opcional: ingresá el número manualmente o usá el botón Colocar. La sesión se cierra cuando cambia el tablero. Cada consulta cuenta como una pista, no como un error.
+- Técnicas implementadas: únicos candidatos, únicos lugares, pointing/claiming, subconjuntos desnudos y ocultos (2–4), X-Wing, XY-Wing y Swordfish. El motor deductivo no consulta la solución. La interfaz sí usa la solución para advertir sobre entradas incorrectas y como comprobación defensiva antes de colocar.
+- Si las técnicas implementadas no bastan, se informa explícitamente. No se inventa una deducción ni se usa búsqueda como si fuera razonamiento humano.
+- Se conserva el formato de guardado de 1.1.0; la sesión de explicación es temporal. Se actualiza la caché PWA, incluyendo hints.js para uso offline.
+- Pruebas: npm test (Node.js, solo para desarrollo, no necesario para publicar en GitHub Pages). Incluye 120 tableros aleatorios, casos reproducibles de técnicas avanzadas, interacción DOM simulada y caché simulada. No sustituye una prueba visual en dispositivos reales.
