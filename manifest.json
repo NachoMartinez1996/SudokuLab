@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Sudoku Lab — Un laboratorio para pensar",
+  "short_name": "Sudoku Lab",
+  "description": "Resolvé, anotá y analizá sudokus. Una herramienta de lógica que funciona sin conexión.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f5f1",
+  "theme_color": "#142a2b",
+  "categories": ["games", "education", "productivity"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

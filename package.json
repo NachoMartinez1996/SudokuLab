@@ -1,0 +1,9 @@
+{
+  "name": "sudoku-lab-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/engine.test.mjs"
+  }
+}

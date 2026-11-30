@@ -1,0 +1,58 @@
+# Sudoku Lab
+
+PWA de Sudoku en español, instalable y preparada para funcionar sin conexión. No necesita servidor propio, cuenta ni dependencias externas.
+
+## Publicarla con GitHub Pages
+
+El proyecto ya usa rutas relativas (`./`), por lo que funciona en GitHub Pages aunque se publique dentro de la ruta de un repositorio.
+
+1. Creá un repositorio nuevo en GitHub.
+2. Descomprimí el ZIP y subí **el contenido de esta carpeta directamente a la raíz del repositorio**. El archivo `index.html` debe quedar en la raíz, no dentro de una subcarpeta `sudoku-lab/`.
+3. En el repositorio, entrá en **Settings → Pages**.
+4. En **Build and deployment**, elegí **Deploy from a branch**, seleccioná la rama principal (`main`) y la carpeta `/(root)`. Guardá los cambios.
+5. Cuando GitHub Pages publique el sitio, abrí la dirección que aparece en esa misma sección. En general tiene el formato `https://USUARIO.github.io/REPOSITORIO/`.
+6. Abrí esa dirección en Chrome desde el celular o la computadora. Desde el menú del navegador podés instalar Sudoku Lab o agregarla a la pantalla de inicio, según el dispositivo.
+
+GitHub Pages sirve el sitio mediante HTTPS, requisito para que funcione el service worker. La primera visita necesita conexión para descargar los archivos; después de que se complete el almacenamiento en caché, la aplicación puede abrirse sin conexión.
+
+## Funciones
+
+- Generación local de sudokus de dificultad fácil, intermedia, difícil y experta.
+- Verificación de solución única antes de mostrar cada tablero.
+- Selección de casillas y resaltado de fila, columna, bloque y números iguales.
+- Ingreso por teclado físico o teclado numérico en pantalla.
+- Modo de anotaciones manuales y visualización de candidatos posibles.
+- Pistas, comprobación de errores y visualización de la solución.
+- Deshacer y rehacer movimientos.
+- Cronómetro, progreso y estadísticas.
+- Guardado automático en el almacenamiento local del navegador.
+- Instalación como aplicación y caché offline mediante service worker.
+
+## Ejecutar localmente (opcional)
+
+No necesitás este paso para usar GitHub Pages. Si alguna vez querés probar el proyecto en tu computadora antes de publicarlo, las PWA y los service workers requieren un contexto seguro: HTTPS o `localhost`. No alcanza con abrir `index.html` mediante `file://`.
+
+Con Python 3 instalado, abrí una terminal dentro de esta carpeta y ejecutá:
+
+```bash
+python -m http.server 8080
+```
+
+Después visitá `http://localhost:8080` en el navegador.
+
+## Archivos principales
+
+- `index.html`: estructura de la aplicación.
+- `styles.css`: diseño responsive.
+- `app.js`: interfaz, controles, persistencia y estado de la partida.
+- `engine.js`: generación, candidatos, detección de conflictos y conteo de soluciones.
+- `manifest.json`: metadatos de instalación.
+- `sw.js`: caché de recursos y funcionamiento offline.
+- `icons/`: íconos PNG de instalación; `favicon.svg` es el favicon vectorial.
+- `tests/engine.test.mjs`: pruebas automatizadas del motor.
+
+## Notas sobre el generador
+
+El generador parte de una solución válida y aplica permutaciones que conservan las reglas del Sudoku. Luego retira pistas una por una y utiliza un solucionador con búsqueda MRV para contar soluciones hasta un máximo de dos. Un tablero solo se acepta cuando el conteo devuelve exactamente una solución. La cantidad final de pistas puede variar ligeramente respecto del objetivo de dificultad cuando no se puede retirar otra pista sin perder unicidad. Los niveles son una aproximación basada en cantidad de pistas; no equivalen a una clasificación certificada por técnicas de resolución humanas.
+
+Las partidas y estadísticas se guardan en el almacenamiento local del navegador. No se envían datos a ningún servidor.

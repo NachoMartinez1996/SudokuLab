@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142a2b">
+  <meta name="description" content="Sudoku Lab: resolvé, anotá y analizá sudokus. Una herramienta de lógica que funciona sin conexión.">
+  <meta name="color-scheme" content="light">
+  <title>Sudoku Lab</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Sudoku Lab, inicio">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><b>9</b></span>
+        <span class="brand-copy"><strong>SUDOKU <em>LAB</em></strong><small>Un laboratorio para pensar</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="connection-pill" id="connectionStatus"><i></i><span>Listo para jugar</span></span>
+        <button class="icon-button install-button" id="installButton" type="button" hidden aria-label="Instalar aplicación" title="Instalar aplicación">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro-row">
+        <div>
+          <p class="eyebrow">LÓGICA · PACIENCIA · PRECISIÓN</p>
+          <h1>Tu próximo <span>desafío</span>.</h1>
+          <p class="intro-copy">Cada casilla tiene una respuesta. El camino es descubrirla.</p>
+        </div>
+        <div class="game-selector">
+          <label for="difficultySelect">Dificultad</label>
+          <div class="select-wrap">
+            <select id="difficultySelect">
+              <option value="facil">Fácil</option>
+              <option value="medio" selected>Intermedio</option>
+              <option value="dificil">Difícil</option>
+              <option value="experto">Experto</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </div>
+          <button class="primary-button" id="newGameButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 1M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-1"/></svg>
+            Nueva partida
+          </button>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="play-column" aria-label="Zona de juego">
+          <div class="board-card">
+            <div class="board-heading">
+              <div class="board-label"><span class="live-dot"></span><span id="gameLabel">PARTIDA EN CURSO</span></div>
+              <div class="board-meta"><span id="clueCount">— pistas</span><span class="meta-divider">·</span><span id="difficultyLabel">Intermedio</span></div>
+            </div>
+            <div class="board-wrap">
+              <div class="sudoku-board" id="sudokuBoard" role="grid" aria-label="Tablero de sudoku"></div>
+              <div class="board-overlay" id="loadingOverlay" hidden>
+                <div class="loader"></div>
+                <strong>Preparando el tablero…</strong>
+                <span>Comprobando que tenga solución única</span>
+              </div>
+            </div>
+            <div class="board-footer">
+              <span class="keyboard-hint"><kbd>1–9</kbd> ingresar <kbd>← ↑ → ↓</kbd> mover</span>
+              <button class="text-button" id="pauseButton" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6v14h3zM18 5h-3v14h3z"/></svg>
+                Pausar
+              </button>
+            </div>
+          </div>
+
+          <div class="number-panel">
+            <div class="number-panel-top">
+              <span>INGRESAR NÚMERO</span>
+              <span class="selected-cell-label" id="selectedCellLabel">Seleccioná una casilla</span>
+            </div>
+            <div class="number-pad" id="numberPad" aria-label="Teclado numérico">
+              <button type="button" data-number="1">1</button>
+              <button type="button" data-number="2">2</button>
+              <button type="button" data-number="3">3</button>
+              <button type="button" data-number="4">4</button>
+              <button type="button" data-number="5">5</button>
+              <button type="button" data-number="6">6</button>
+              <button type="button" data-number="7">7</button>
+              <button type="button" data-number="8">8</button>
+              <button type="button" data-number="9">9</button>
+            </div>
+            <div class="entry-tools">
+              <button class="tool-button" id="noteButton" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h5"/></svg>
+                <span>Anotaciones</span><kbd>N</kbd>
+              </button>
+              <button class="tool-button" id="eraseButton" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-6 7 6 7h14V5H8Zm3 4 7 7m0-7-7 7"/></svg>
+                <span>Borrar</span><kbd>⌫</kbd>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side-column" aria-label="Herramientas y estadísticas">
+          <section class="stats-card">
+            <div class="section-heading"><div><p class="eyebrow">TU SESIÓN</p><h2>En números</h2></div><span class="section-icon">◷</span></div>
+            <div class="stats-grid">
+              <div class="stat-item"><span class="stat-label">Tiempo</span><strong id="timerValue">00:00</strong></div>
+              <div class="stat-item"><span class="stat-label">Casillas resueltas</span><strong id="filledValue">0 <small>/ 81</small></strong></div>
+              <div class="stat-item"><span class="stat-label">Errores detectados</span><strong id="mistakesValue">0</strong></div>
+              <div class="stat-item"><span class="stat-label">Pistas usadas</span><strong id="hintsValue">0</strong></div>
+            </div>
+            <div class="progress-area"><div class="progress-caption"><span>Progreso</span><strong id="progressPercent">0%</strong></div><div class="progress-track"><span id="progressBar"></span></div></div>
+          </section>
+
+          <section class="tools-card">
+            <div class="section-heading"><div><p class="eyebrow">ASISTENCIA</p><h2>Herramientas</h2></div><span class="section-icon">✳</span></div>
+            <div class="action-list">
+              <button class="action-row" id="hintButton" type="button"><span class="action-icon hint-icon">✦</span><span class="action-copy"><strong>Dar una pista</strong><small>Revela una casilla correcta</small></span><span class="action-arrow">→</span></button>
+              <button class="action-row" id="checkButton" type="button"><span class="action-icon check-icon">✓</span><span class="action-copy"><strong>Comprobar tablero</strong><small>Revisa los números ingresados</small></span><span class="action-arrow">→</span></button>
+              <button class="action-row" id="candidatesButton" type="button" aria-pressed="false"><span class="action-icon candidates-icon">⁙</span><span class="action-copy"><strong>Candidatos posibles</strong><small>Calcula opciones en casillas vacías</small></span><span class="action-arrow">→</span></button>
+              <button class="action-row" id="solveButton" type="button"><span class="action-icon solve-icon">⌘</span><span class="action-copy"><strong>Ver solución</strong><small>Completa el sudoku automáticamente</small></span><span class="action-arrow">→</span></button>
+            </div>
+            <div class="history-controls">
+              <button class="secondary-button" id="undoButton" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-1"/></svg> Deshacer</button>
+              <button class="secondary-button" id="redoButton" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h1"/></svg> Rehacer</button>
+            </div>
+          </section>
+
+          <section class="lab-note">
+            <div class="lab-note-mark">i</div>
+            <div><strong>Un buen hábito</strong><p>Las anotaciones son posibilidades, no respuestas. Eliminá las que contradigan lo que descubras en filas, columnas y bloques.</p></div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="app-footer"><span>Sudoku Lab <b>·</b> Hecho para pensar</span><span>Tu partida se guarda en este dispositivo.</span></footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="completion-modal" id="completionModal" hidden>
+    <div class="completion-card" role="dialog" aria-modal="true" aria-labelledby="completionTitle">
+      <div class="completion-symbol">✦</div>
+      <p class="eyebrow">DESAFÍO SUPERADO</p>
+      <h2 id="completionTitle">¡Sudoku resuelto!</h2>
+      <p id="completionSummary">La lógica encontró su camino.</p>
+      <button class="primary-button" id="completionNewGame" type="button">Jugar otra partida <span>→</span></button>
+      <button class="text-button modal-close" id="completionClose" type="button">Volver al tablero</button>
+    </div>
+  </div>
+</body>
+</html>
