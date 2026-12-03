@@ -178,8 +178,8 @@ function createGame(data) {
   // Al recuperar una partida terminada, mostramos el estado sin reabrir el diálogo.
 }
 
-function startNewGame() {
-  if (game && !game.isComplete && !window.confirm('¿Empezar una partida nueva? El tablero actual se reemplazará.')) return;
+async function startNewGame() {
+  if (game && !game.isComplete && !await window.PWADialogs.confirm('¿Empezar una partida nueva? El tablero actual se reemplazará.')) return;
   const difficulty = $('#difficultySelect').value;
   $('#newGameButton').disabled = true;
   $('#difficultySelect').disabled = true;
@@ -517,9 +517,9 @@ function toggleCandidates() {
   showToast(showCandidates ? 'Candidatos posibles visibles.' : 'Candidatos posibles ocultos.');
 }
 
-function solveGame() {
+async function solveGame() {
   if (!game || game.paused || game.isComplete) return;
-  if (!window.confirm('¿Querés revelar la solución? Esto finalizará la partida sin contarla como resuelta por vos.')) return;
+  if (!await window.PWADialogs.confirm('¿Querés revelar la solución? Esto finalizará la partida sin contarla como resuelta por vos.')) return;
   undoStack = [];
   redoStack = [];
   game.revealedCorrect = game.board.filter((n,i) => !game.puzzle[i] && n === game.solution[i]).length;
