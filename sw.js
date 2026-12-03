@@ -1,6 +1,6 @@
 const PREFIX = `sudoku-lab:${self.registration.scope}:`;
-const CACHE_NAME = `${PREFIX}1.2.1`;
-const APP_SHELL = [ './', './index.html', './styles.css', './app.js', './pwa-update.js?v=1', './engine.js', './hints.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
+const CACHE_NAME = `${PREFIX}1.2.2`;
+const APP_SHELL = [ './', './index.html', './styles.css', './app.js', './pwa-update.js?v=2', './pwa-dialogs.js?v=1', './engine.js', './hints.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(path => new Request(new URL(path,self.registration.scope), {cache:'reload'})))).then(async()=>{if((await caches.keys()).includes(`${PREFIX}1.2.0`))await self.skipWaiting();}));
 });
