@@ -1,6 +1,6 @@
 {
   "name": "sudoku-lab-pwa",
-  "version": "1.2.0",
+  "version": "1.2.13",
   "private": true,
   "type": "module",
   "scripts": {
