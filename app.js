@@ -72,10 +72,9 @@ function pushHistory() {
   updateHistoryButtons();
 }
 
-function saveGame() {
-  if (!game) return;
-  try {
-    const payload = {
+function gamePayload() {
+  if (!game) return null;
+  return {
       version: 2,
       difficulty: game.difficulty,
       puzzle: game.puzzle,
@@ -94,6 +93,11 @@ function saveGame() {
       paused: game.paused,
       noteMode, showCandidates, undoStack, redoStack,
     };
+}
+function saveGame() {
+  const payload=gamePayload();
+  if (!payload) return;
+  try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     lastSavedAt = Date.now();
   } catch (error) {
@@ -105,9 +109,9 @@ function saveGame() {
   }
 }
 
-function loadSavedGame() {
+function loadSavedGame(rawOverride) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+    const raw = rawOverride ?? (localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY));
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (![1,2].includes(data.version) || !validDigits(data.puzzle) || !validDigits(data.board)
@@ -674,6 +678,30 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+
+const backupStatus=$('#gameBackupStatus');
+$('#exportGameBackup').onclick=()=>{
+  try{
+    const payload=gamePayload();if(!payload)throw Error('Todavía no hay una partida.');
+    const blob=new Blob([JSON.stringify({format:'sudoku-lab-backup',version:1,game:payload},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SudokuLab-partida-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);backupStatus.textContent='Archivo de partida preparado.';
+  }catch(e){backupStatus.textContent=e.message;}
+};
+$('#importGameBackup').onclick=()=>$('#gameBackupFile').click();
+$('#gameBackupFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+    if(file.size>2000000)throw Error('El archivo supera los 2 MB.');
+    const backup=JSON.parse(await file.text());
+    if(backup?.format!=='sudoku-lab-backup'||backup.version!==1||!backup.game)throw Error('No es una copia de Sudoku Lab.');
+    const restored=loadSavedGame(JSON.stringify(backup.game));if(!restored)throw Error('La partida del archivo es inválida.');
+    if(!await window.PWADialogs.confirm('Esta copia reemplazará tu partida actual. Si querés conservarla, cancelá y exportala primero. ¿Importar?'))return;
+    // Persistir primero: si el navegador no permite escribir, conservar la partida actual.
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({...restored,version:2}));
+    createGame(restored);backupStatus.textContent='Partida importada y recuperada.';showToast('Partida importada.','success');
+  }catch(e){backupStatus.textContent='No se pudo importar: '+e.message;}
+};
 
 updateConnectionStatus();
 const restored = loadSavedGame();
