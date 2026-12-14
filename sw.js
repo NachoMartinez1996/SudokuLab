@@ -1,6 +1,6 @@
 const PREFIX = `sudoku-lab:${self.registration.scope}:`;
-const CACHE_NAME = `${PREFIX}1.2.12`;
-const APP_SHELL = [ './', './index.html','./pwa-contact.js?v=1', './styles.css', './app.js', './pwa-update.js?v=2', './pwa-dialogs.js?v=1', './engine.js', './hints.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
+const CACHE_NAME = `${PREFIX}1.2.13`;
+const APP_SHELL = ["./pwa-latest.js?v=1", './', './index.html','./pwa-contact.js?v=1', './styles.css', './app.js', './pwa-update.js?v=4', './pwa-dialogs.js?v=1', './engine.js', './hints.js', './manifest.json', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png' ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(path => new Request(new URL(path,self.registration.scope), {cache:'reload'})))).then(async()=>{if((await caches.keys()).includes(`${PREFIX}1.2.0`))await self.skipWaiting();}));
 });
@@ -8,7 +8,7 @@ self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')eve
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', event => {if(new URL(event.request.url).pathname===new URL("pwa-release.json",self.registration.scope).pathname)return;
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
@@ -23,4 +23,4 @@ self.addEventListener('fetch', event => {
 });
 
 // Actualizar estos datos en cada publicación.
-self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"1.2.12","notes":"Agregamos Contacto y sugerencias para enviar ideas, consultas o informes de errores con el nombre y la versión de la aplicación."});});
+self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"1.2.13","notes":"La búsqueda comprueba la última publicación, permite saltar versiones intermedias y muestra las novedades acumuladas disponibles antes de instalar. Se conservan los datos.","history":[["1.2.12","Agregamos Contacto y sugerencias para enviar ideas, consultas o informes de errores con el nombre y la versión de la aplicación."],["1.2.13","La búsqueda comprueba la última publicación, permite saltar versiones intermedias y muestra las novedades acumuladas disponibles antes de instalar. Se conservan los datos."]]});});
