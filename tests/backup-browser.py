@@ -17,6 +17,12 @@ try:
   page.goto(f'http://127.0.0.1:{server.server_port}/')
   page.locator("#sudokuBoard .cell, #sudokuBoard [role=gridcell]").first.wait_for()
   page.wait_for_function('key=>localStorage.getItem(key)!==null',arg=key)
+  assert page.locator('#pwa-dock').evaluate("e=>getComputedStyle(e).position==='fixed' && Math.abs(e.getBoundingClientRect().bottom-innerHeight)<1 && e.getBoundingClientRect().width<=innerWidth")
+  for selector in ('.app-version','#pwa-share-open','#pwa-update-check','#pwa-settings-open'): expect(page.locator('#pwa-dock '+selector)).to_be_visible()
+  page.locator('#pwa-share-open').click();expect(page.locator('#pwa-share-dialog')).to_be_visible();page.locator('#pwa-share-close').click()
+  page.locator('#pwa-settings-open').click();expect(page.locator('#pwa-settings-menu .pwa-appearance')).to_be_visible()
+  page.locator('#pwa-settings-close').click();expect(page.locator('#pwa-settings-open')).to_be_focused()
+  page.locator('#pwa-settings-open').click()
   page.locator('#exportGameBackup').evaluate("e=>e.closest('details').open=true")
   with page.expect_download() as info:
    page.locator('#exportGameBackup').click()
